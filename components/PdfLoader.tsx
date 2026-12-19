@@ -1,0 +1,28 @@
+'use client';
+import dynamic from 'next/dynamic';
+import type {Tool} from '@/config/catalogue';
+const Video=dynamic(()=>import('./VideoWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading video workspace…</div>});
+const Text=dynamic(()=>import('./TextWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading text workspace…</div>});
+const Student=dynamic(()=>import('./StudentWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading student workspace…</div>});
+const Professional=dynamic(()=>import('./ProfessionalWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading document builder…</div>});
+const Utility=dynamic(()=>import('./ImageUtilitiesWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading image utilities…</div>});
+const Social=dynamic(()=>import('./SocialWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading social media workspace…</div>});
+const ImagePrivacy=dynamic(()=>import('./ImagePrivacyWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading image privacy workspace…</div>});
+const Signature=dynamic(()=>import('./SignatureWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading signature and OCR workspace…</div>});
+const Enhance=dynamic(()=>import('./EnhanceWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading image editor…</div>});
+const Crop=dynamic(()=>import('./CropWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading crop workspace…</div>});
+const Background=dynamic(()=>import('./BackgroundWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading background workspace…</div>});
+const Exam=dynamic(()=>import('./ExamWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading exam workspace…</div>});
+const Passport=dynamic(()=>import('./PassportWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading photo workspace…</div>});
+const Workspace=dynamic(()=>import('./PdfWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading PDF workspace…</div>});
+const Compression=dynamic(()=>import('./CompressionWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading compression workspace…</div>});
+const Conversion=dynamic(()=>import('./ConversionWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading conversion workspace…</div>});
+const ToPdf=dynamic(()=>import('./ToPdfWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading PDF converter…</div>});
+const Editing=dynamic(()=>import('./EditingWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading PDF editor…</div>});
+const Printing=dynamic(()=>import('./PrintingWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading PDF printing workspace…</div>});
+const ImageConvert=dynamic(()=>import('./ImageConversionWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading image converter…</div>});
+const Resize=dynamic(()=>import('./ImageResizeWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading image resizer…</div>});
+const Images=dynamic(()=>import('./ImageCompressionWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading image compressor…</div>});
+const Reader=dynamic(()=>import('./ReaderWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading PDF reader…</div>});
+const Security=dynamic(()=>import('./SecurityWorkspace'),{ssr:false,loading:()=> <div className="panel" role="status">Loading PDF security workspace…</div>});
+export default function PdfLoader({tool}:{tool:Tool}){return tool.category==='video-tools'?<Video tool={tool}/>:tool.category==='text-tools'?<Text tool={tool}/>:tool.category==='students'?<Student tool={tool}/>:tool.category==='documents'?<Professional tool={tool}/>:tool.category==='image-utilities'?<Utility tool={tool}/>:tool.category==='social-media'?<Social tool={tool}/>:tool.category==='image-privacy'?<ImagePrivacy tool={tool}/>:tool.category==='signature-ocr'?<Signature tool={tool}/>:tool.category==='image-editing'?<Enhance tool={tool}/>:tool.category==='image-cropping'?<Crop tool={tool}/>:tool.category==='background-tools'?<Background tool={tool}/>:tool.category==='exam-tools'?<Exam tool={tool}/>:tool.category==='passport-photos'?<Passport tool={tool}/>:tool.category==='image-conversion'?<ImageConvert tool={tool}/>:tool.category==='image-resizing'?<Resize tool={tool}/>:tool.category==='image-compression'?<Images tool={tool}/>:tool.category==='pdf-reader'?<Reader tool={tool}/>:tool.category==='pdf-security'?<Security tool={tool}/>:tool.category==='pdf-printing'?<Printing tool={tool}/>:tool.category==='pdf-editing'?<Editing tool={tool}/>:tool.category==='to-pdf'?<ToPdf tool={tool}/>:tool.category==='pdf-compression'?<Compression tool={tool}/>:tool.category==='pdf-conversion'?<Conversion tool={tool}/>:<Workspace tool={tool}/>}

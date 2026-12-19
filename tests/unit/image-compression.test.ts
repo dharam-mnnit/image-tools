@@ -1,0 +1,20 @@
+import {describe,it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {imageHeader,targetFor,formatFor,targetBytes,fitDimensions,validateDimensions,qualitySteps,nextScale,reduction,outputName} from '../../lib/image-compression-formats';
+const fixture=(name:string)=>new Uint8Array(readFileSync('tests/fixtures/image-compression/'+name));
+describe('image compression',()=>{
+ it('reads JPEG dimensions',()=>expect(imageHeader(fixture('photo.jpg'))).toMatchObject({format:'jpeg',width:480,height:360}));
+ it('reads PNG dimensions',()=>expect(imageHeader(fixture('alpha.png'))).toMatchObject({format:'png',width:240,height:180}));
+ it('reads WebP dimensions',()=>expect(imageHeader(fixture('photo.webp'))).toMatchObject({format:'webp',width:480,height:360}));
+ it('reads GIF dimensions',()=>expect(imageHeader(fixture('animation.gif'))).toMatchObject({format:'gif',width:128,height:96}));
+ it('rejects animated PNG and WebP',()=>{expect(()=>imageHeader(fixture('animated.png'))).toThrow(/Animated PNG and WebP/);expect(()=>imageHeader(fixture('animated.webp'))).toThrow(/Animated PNG and WebP/)});
+ it('rejects unsupported bytes',()=>expect(()=>imageHeader(new Uint8Array([1,2,3]))).toThrow(/valid/));
+ it('rejects oversized dimensions',()=>expect(()=>validateDimensions(9999,1)).toThrow());
+ it('maps every target',()=>{expect(Array.from({length:17},(_,i)=>targetFor(177+i))).toEqual([5,10,15,20,25,30,40,50,60,75,100,150,200,250,300,500,1024]);expect(targetFor(194)).toBeNull()});
+ it('maps fixed format tools',()=>expect([172,173,174,175,176].map(formatFor)).toEqual(['jpeg','jpeg','png','webp','gif']));
+ it('validates target bytes',()=>{expect(targetBytes(50)).toBe(51200);expect(()=>targetBytes(0)).toThrow();expect(()=>targetBytes(Infinity)).toThrow()});
+ it('preserves resize ratio',()=>expect(fitDimensions(480,360,.5)).toEqual({width:240,height:180}));
+ it('uses decreasing bounded quality steps',()=>{expect(qualitySteps(90,true)).toEqual([90,80,65,50,35,20,10]);expect(qualitySteps(100,false)).toEqual([100]);expect(()=>qualitySteps(0,false)).toThrow()});
+ it('reduces scale adaptively',()=>{expect(nextScale(1,1000,250)).toBeCloseTo(.45);expect(nextScale(.5,1,100)).toBeLessThan(.5)});
+ it('reports correct savings and output extension',()=>{expect(reduction(100,25)).toBe(75);expect(outputName('a.jpeg','jpeg')).toBe('a-compressed.jpg')});
+});

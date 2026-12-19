@@ -1,0 +1,10 @@
+import {execFileSync} from 'node:child_process';
+import {PDFDocument,StandardFonts,PDFHexString,PDFName} from 'pdf-lib';
+import type {QpdfRunner} from '../../lib/qpdf';
+export const qpdfNode:QpdfRunner=async(bytes,args)=>{const out=JSON.parse(execFileSync(process.execPath,['tests/helpers/qpdf-node.cjs'],{input:JSON.stringify({bytes:Buffer.from(bytes).toString('base64'),args}),maxBuffer:20*1024*1024,encoding:'utf8'}));return {...out,bytes:out.bytes?Uint8Array.from(Buffer.from(out.bytes,'base64')).buffer:undefined};};
+export async function securityFixture(){const d=await PDFDocument.create(),font=await d.embedFont(StandardFonts.Helvetica);const p=d.addPage([400,500]);p.drawText('TOP SECRET 12345',{x:65,y:350,size:22,font});p.drawText('PUBLIC CONTENT',{x:65,y:220,size:22,font});const q=d.addPage([400,500]);q.drawText('SECOND PAGE',{x:65,y:350,size:22,font});d.setTitle('PRIVATE METADATA');d.setAuthor('PRIVATE AUTHOR');const xmp=d.context.register(d.context.flateStream('<xmp>PRIVATE XMP</xmp>',{Type:'Metadata',Subtype:'XML'}));d.catalog.set(PDFName.of('Metadata'),xmp);
+const comment=d.context.register(d.context.obj({Type:'Annot',Subtype:'Text',Rect:[20,20,40,40],Contents:PDFHexString.fromText('SECRET COMMENT')}));p.node.addAnnot(comment);
+const link=d.context.register(d.context.obj({Type:'Annot',Subtype:'Link',Rect:[50,50,100,70],A:{S:'URI',URI:PDFHexString.fromText('https://example.com')},Border:[0,0,0]}));p.node.addAnnot(link);
+await d.attach(new TextEncoder().encode('SECRET ATTACHMENT'),'private.txt',{mimeType:'text/plain'});d.addJavaScript('sample-script','app.alert("SECRET SCRIPT")');return Buffer.from(await d.save());}
+export const userPassword='open-test-123',ownerPassword='owner-test-456';
+export async function encryptedFixture(){const b=await securityFixture(),r=await qpdfNode(b,['--encrypt',userPassword,ownerPassword,'256','--print=none','--modify=none','--extract=n','--','/input.pdf','/output.pdf']);if(r.code!==0||!r.bytes)throw Error('Fixture encryption failed');return Buffer.from(r.bytes);}

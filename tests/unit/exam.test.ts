@@ -1,0 +1,15 @@
+import {describe,it,expect} from 'vitest';
+import {routeExam,examPreset,examCheck,byteDistance,checkSpec,inkBounds,jpegQualities} from '../../lib/exam-formats';
+import {tools} from '../../config/catalogue';
+describe('exam application tools',()=>{
+ it('all 40 routes have unique operations',()=>{expect(tools.filter(t=>t.category==='exam-tools'&&t.ready).map(t=>t.operation)).toEqual(Array.from({length:40},(_,i)=>271+i))});
+ it('maps pairs and special routes',()=>{expect(routeExam(274)).toMatchObject({exam:'SSC',kind:'photo'});expect(routeExam(297)).toMatchObject({exam:'GATE',kind:'signature'});expect(routeExam(307).kind).toBe('thumb');expect(routeExam(308).kind).toBe('declaration');expect(routeExam(309).caption).toBe(true);expect(routeExam(310)).toMatchObject({combined:true,validate:true})});
+ it('source-based SSC and GATE values',()=>{expect(examPreset('SSC','signature').spec).toMatchObject({width:709,height:236,minKB:10,maxKB:20});expect(examPreset('GATE','photo').spec).toMatchObject({width:413,height:531,minKB:5,maxKB:600});expect(examPreset('GATE','signature').spec).toMatchObject({width:400,height:120,minKB:3,maxKB:300});expect(examPreset('SSC','photo').note).toContain('live camera')});
+ it('unverified patterns labelled examples',()=>{expect(examPreset('NEET','photo').sourced).toBe(false);expect(examPreset('Custom','photo').note).toContain('not verified')});
+ it('validates actual inclusive byte range',()=>{const s=examPreset('SSC','signature').spec,a={width:s.width,height:s.height,format:'jpeg',dpi:300};expect(examCheck(s,{...a,bytes:10240}).meetsSelectedFileChecks).toBe(true);expect(examCheck(s,{...a,bytes:20480}).withinBytes).toBe(true);expect(examCheck(s,{...a,bytes:10239}).withinBytes).toBe(false);expect(examCheck(s,{...a,bytes:20481}).withinBytes).toBe(false);expect(examCheck(s,{...a,format:'png',bytes:10240}).meetsSelectedFileChecks).toBe(false)});
+ it('DPI separate from dimension/file checks',()=>{const s=examPreset('Custom','photo').spec;expect(examCheck(s,{width:s.width,height:s.height,format:s.format,bytes:1000,dpi:null})).toMatchObject({density:null,meetsSelectedFileChecks:true});expect(examCheck(s,{width:1,height:s.height,format:s.format,bytes:1000}).dimensions).toBe(false)});
+ it('checks invalid specs',()=>{const s=examPreset('Custom','photo').spec;for(const u of [{width:0},{height:4000},{minKB:100,maxKB:10},{maxKB:0},{dpi:601},{quality:0},{width:NaN}])expect(()=>checkSpec({...s,...u})).toThrow()});
+ it('nearest byte distance without padding',()=>{const s=examPreset('SSC','signature').spec;expect(byteDistance(10239,s)).toBe(1);expect(byteDistance(20481,s)).toBe(1);expect(byteDistance(12000,s)).toBe(0)});
+ it('quality sweep covers min and max',()=>{const q=jpegQualities(83);expect(q[0]).toBe(83);expect(q).toContain(1);expect(q).toContain(100);expect(new Set(q).size).toBe(q.length)});
+ it('trim bounds preserve margin and reject blank',()=>{const data=new Uint8ClampedArray(20*20*4).fill(255);expect(()=>inkBounds(data,20,20)).toThrow();for(let y=5;y<15;y++)for(let x=6;x<14;x++)data.set([20,30,40,255],(y*20+x)*4);expect(inkBounds(data,20,20)).toEqual({x:4,y:3,width:12,height:14})});
+});

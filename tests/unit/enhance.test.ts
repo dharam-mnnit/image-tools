@@ -1,0 +1,18 @@
+import {describe,it,expect} from 'vitest';
+import {tools} from '../../config/catalogue';
+import {editMode,settingsFor,tonal,autoLevels,boxBlur,median,pixelate,deblurPixels,learnedDeblur,trainPalette,colorizePixels,validateImage,validateSettings} from '../../lib/enhance-formats';
+const rgba=(...p:number[][])=>new Uint8ClampedArray(p.flat());
+describe('enhancement pixel engines',()=>{
+ it('20 routes active with correct enum',()=>{expect(tools.filter(t=>t.category==='image-editing'&&t.ready).map(t=>t.operation)).toEqual(Array.from({length:20},(_,i)=>346+i));expect(editMode(362)).toBe('upscale');expect(editMode(365)).toBe('colorize')});
+ it('brightness, exposure and contrast',()=>{const d=rgba([50,100,150,128]);expect(tonal(d,settingsFor('brightness'),'brightness')[0]).toBeGreaterThan(50);expect(tonal(d,settingsFor('exposure'),'exposure')[1]).toBeGreaterThan(100);expect(tonal(d,settingsFor('contrast'),'contrast')[0]).toBeLessThan(50)});
+ it('grayscale and threshold and alpha',()=>{const d=rgba([50,100,150,128]);expect([...tonal(d,settingsFor('gray'),'gray')]).toEqual([91,91,91,128]);expect([...tonal(d,settingsFor('threshold'),'threshold')]).toEqual([0,0,0,128])});
+ it('invert and sepia',()=>{const d=rgba([50,100,150,255]);expect([...tonal(d,settingsFor('invert'),'invert')]).toEqual([205,155,105,255]);const s=tonal(d,settingsFor('sepia'),'sepia');expect(s[0]).toBeGreaterThan(s[2])});
+ it('saturation changes chroma, gamma lifts midtones, channel balance',()=>{const d=rgba([50,100,150,255]);const s=tonal(d,settingsFor('saturation'),'saturation');expect(s[2]-s[0]).toBeGreaterThan(100);expect(tonal(d,settingsFor('gamma'),'gamma')[0]).toBeGreaterThan(50);const c=tonal(d,settingsFor('color'),'color');expect(c[0]).toBeGreaterThan(50);expect(c[2]).toBeLessThan(150)});
+ it('auto levels and shadows',()=>{const d=rgba([30,30,30,255],[100,100,100,255]);const a=autoLevels(d,100);expect(a[0]).toBe(0);expect(a[4]).toBe(255);expect(autoLevels(d,100,true)[0]).toBeGreaterThan(30)});
+ it('alpha-aware blur avoids transparent dark fringes',async()=>{const d=rgba([0,0,0,0],[200,100,50,255],[200,100,50,255]);const b=await boxBlur(d,3,1,1);expect(b[4]).toBe(200);expect(b[3]).toBe(0)});
+ it('pixelate averages blocks',async()=>{const d=rgba([0,0,0,255],[200,200,200,255]);expect([...await pixelate(d,2,1,2)]).toEqual([100,100,100,255,100,100,100,255])});
+ it('median removes isolated noise',async()=>{const d=new Uint8ClampedArray(3*3*4).fill(255);for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=50;d[16]=d[17]=d[18]=255;expect((await median(d,3,3,1))[16]).toBe(50)});
+ it('learned deblur models improve held-out procedural MSE and preserve constant RGB',async()=>{expect(learnedDeblur).toHaveLength(3);for(const m of learnedDeblur){expect(m.weights).toHaveLength(49);expect(m.weights.reduce((a,b)=>a+b,0)).toBeCloseTo(1,5);expect(m.testMSEAfter).toBeLessThan(m.testMSEBefore)}const d=rgba([80,90,100,128]);expect([...await deblurPixels(d,1,1,1,100)]).toEqual([...d])});
+ it('learns a colour reference and colours grayscale with preserved alpha',async()=>{const d=rgba([50,100,150,255],[190,150,80,255]);const table=trainPalette(d,2,1);const out=await colorizePixels(rgba([91,91,91,128],[154,154,154,255]),2,1,table,100);expect(out[0]).not.toBe(out[2]);expect(out[3]).toBe(128);expect(()=>trainPalette(rgba([100,100,100,255]),1,1)).toThrow()});
+ it('malformed settings and cancellation',async()=>{expect(()=>validateImage(new Uint8ClampedArray(3),1,1)).toThrow();expect(()=>validateSettings({...settingsFor('editor'),gamma:0})).toThrow();const a=new AbortController();a.abort();await expect(boxBlur(rgba([1,2,3,255]),1,1,2,a.signal)).rejects.toThrow('Cancelled')});
+});

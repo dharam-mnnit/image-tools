@@ -1,0 +1,24 @@
+import {describe,it,expect,vi} from 'vitest';
+import {PDFDocument,PDFName,PDFString} from 'pdf-lib';
+import {tools,categoryReady} from '../../config/catalogue';
+import {readSource} from '../../lib/pdf';
+import {kbForName,targetBytes,rasterCandidates,convertPixels,optimize,stripMetadata,savings,type CompressionSettings,type Render} from '../../lib/compression';
+const settings:CompressionSettings={mode:'raster',dpi:144,quality:.75,color:'color',threshold:165};
+const signal=()=>new AbortController().signal;
+async function fixture(extra=0){const d=await PDFDocument.create();d.addPage([300,400]);d.addPage([400,300]);d.setTitle('Private title');d.setAuthor('Private author');d.setSubject('Private subject');if(extra)d.catalog.set(PDFName.of('TestLarge'),PDFString.of('a'.repeat(extra)));return readSource('test.pdf',await d.save({useObjectStreams:false}));}
+describe('Phase 3 catalogue',()=>{
+ const compression=tools.filter(t=>t.category==='pdf-compression');
+ it('all 20 are live with contiguous operations',()=>{expect(compression).toHaveLength(20);expect(compression.every(t=>t.ready)).toBe(true);expect(compression.map(t=>t.operation)).toEqual(Array.from({length:20},(_,i)=>26+i));expect(categoryReady('pdf-compression')).toBe(true)});
+ for(const [i,kb] of [20,50,100,150,200,250,300,400,500,600,1024,2048,5120].entries())it('preset '+kb+' KB maps to correct bytes',()=>{expect(kbForName(compression[i+1].name)).toBe(kb);expect(targetBytes(kb)).toBe(kb*1024)});
+ it('custom size validation',()=>{expect(kbForName('Compress PDF to Custom Size')).toBeUndefined();expect(()=>targetBytes(0)).toThrow();expect(()=>targetBytes(Infinity)).toThrow();expect(()=>targetBytes(102401)).toThrow()});
+});
+describe('compression engine',()=>{
+ it('preserves page sizes and never returns a larger compression output',async()=>{const s=await fixture(50000);const render=vi.fn<Render>();const r=await optimize(s,{...settings,mode:'preserve'},render,signal());expect(render).not.toHaveBeenCalled();expect(r.bytes.length).toBeLessThanOrEqual(s.bytes.length);const d=await PDFDocument.load(r.bytes,{updateMetadata:false});expect(d.getPages().map(p=>p.getWidth())).toEqual([300,400]);expect(d.getTitle()).toBe('Private title')});
+ it('returns already-small original without re-rendering',async()=>{const s=await fixture();const render=vi.fn<Render>();const out=await optimize(s,{...settings,targetKB:20},render,signal());expect(out.method).toBe('original');expect(out.targetMet).toBe(true);expect(render).not.toHaveBeenCalled()});
+ it('reports target failure rather than claiming success',async()=>{const s=await fixture(5000);const render=vi.fn<Render>().mockResolvedValue(s.bytes);const out=await optimize(s,{...settings,targetKB:1,mode:'preserve'},render,signal());expect(out.targetMet).toBe(out.bytes.length<=1024);if(!out.targetMet)expect(out.warning).toContain('Target not reached')});
+ it('bounded search tries lower DPI and quality',()=>{const candidates=rasterCandidates({...settings,targetKB:20});expect(candidates.length).toBeLessThanOrEqual(7);expect(candidates[0].dpi).toBe(144);expect(candidates.at(-1)!.dpi).toBe(36);expect(candidates.at(-1)!.quality).toBeLessThan(.75)});
+ it('transformation does not silently retain the original',async()=>{const s=await fixture();const render=vi.fn<Render>().mockResolvedValue(s.bytes);const r=await optimize(s,{...settings,color:'gray'},render,signal(),()=>{},'transform');expect(r.method).toBe('raster');expect(r.name).toContain('grayscale');expect(render).toHaveBeenCalledOnce()});
+ it('aborted processing rejects',async()=>{const s=await fixture();const a=new AbortController();a.abort();await expect(optimize(s,settings,vi.fn<Render>(),a.signal)).rejects.toThrow('cancelled')});
+ it('removes Info and XMP metadata without changing page dimensions',async()=>{const d=await PDFDocument.create();d.addPage([200,300]);d.setTitle('Confidential Title');d.setAuthor('Confidential Author');const xmp=d.context.flateStream('<xmp>secret</xmp>',{Type:'Metadata',Subtype:'XML'});const ref=d.context.register(xmp);d.catalog.set(PDFName.of('Metadata'),ref);const clean=await stripMetadata(await d.save());const check=await PDFDocument.load(clean,{updateMetadata:false});expect(check.getTitle()).toBeUndefined();expect(check.getAuthor()).toBeUndefined();expect(check.catalog.has(PDFName.of('Metadata'))).toBe(false);expect(check.context.enumerateIndirectObjects().some(([,obj])=>String(obj).includes('Confidential'))).toBe(false);expect(check.getPage(0).getSize()).toEqual({width:200,height:300})});
+ it('grayscale and binary pixel transforms preserve alpha',()=>{const p=new Uint8ClampedArray([255,0,0,255,255,255,255,255]);convertPixels(p,'gray');expect([...p]).toEqual([76,76,76,255,255,255,255,255]);convertPixels(p,'bw',165);expect([...p]).toEqual([0,0,0,255,255,255,255,255]);expect(savings(100,75)).toBe(25)});
+});

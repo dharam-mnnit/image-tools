@@ -1,0 +1,2 @@
+import {execute,type Source,type PageRef,type Options} from './pdf';
+self.onmessage=async(e:MessageEvent<{op:number;sources:Source[];refs:PageRef[];options:Options}>)=>{try{const {op,sources,refs,options}=e.data;const results=await execute(op,sources,refs,options,p=>self.postMessage({progress:p}));self.postMessage({results});}catch(e){self.postMessage({error:e instanceof Error?e.message:String(e)});}};

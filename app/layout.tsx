@@ -1,0 +1,3 @@
+import type {Metadata} from 'next';import './globals.css';import {Header,Footer} from '@/components/Shell';import {siteUrl} from '@/config/catalogue';
+export const metadata:Metadata={title:{default:'ToolSphere — Free PDF, Image, Video and Text Utilities',template:'%s | ToolSphere'},description:'Free browser-based PDF, image, video, text and document tools. No file uploads.',...(siteUrl?{metadataBase:new URL(siteUrl)}:{})};
+export default function Layout({children}:{children:React.ReactNode}){return <html lang="en" suppressHydrationWarning><body><Header/><main>{children}</main><Footer/></body></html>}

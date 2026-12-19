@@ -1,0 +1,22 @@
+import {describe,it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {geometry,physicalPixels,resizeDimensions,readDensity,setDensity,fixedDpi,fixedSize,validDpi,type ResizeOptions} from '../../lib/image-resize-formats';
+import {imageHeader} from '../../lib/image-compression-formats';
+const fixture=(name:string)=>new Uint8Array(readFileSync('tests/fixtures/image-compression/'+name));
+const defaults:ResizeOptions={width:300,height:300,percent:50,dpi:300,fit:'contain',ratioWidth:16,ratioHeight:9};
+describe('image resizing geometry and density',()=>{
+ it('converts physical units to pixels',()=>{expect(physicalPixels(2.54,'cm',300)).toBe(300);expect(physicalPixels(25.4,'mm',300)).toBe(300);expect(physicalPixels(2,'in',300)).toBe(600)});
+ it('maps all fixed-size presets',()=>{expect(Array.from({length:8},(_,i)=>fixedSize(206+i))).toEqual([[100,100],[150,150],[200,200],[300,300],[400,400],[600,600],[1080,1080],[1920,1080]])});
+ it('maps DPI presets',()=>expect([215,216,217].map(fixedDpi)).toEqual([200,300,600]));
+ it('scales by percentage',()=>expect(resizeDimensions(197,480,360,defaults)).toEqual({width:240,height:180,fit:'stretch'}));
+ it('preserves aspect ratio by width and height',()=>{expect(resizeDimensions(201,480,360,defaults)).toMatchObject({width:300,height:225});expect(resizeDimensions(202,480,360,defaults)).toMatchObject({width:400,height:300})});
+ it('changes aspect ratio',()=>expect(resizeDimensions(218,480,360,{...defaults,width:480})).toMatchObject({width:480,height:270}));
+ it('contains whole image',()=>expect(geometry(400,200,200,200,'contain')).toEqual({x:0,y:50,width:200,height:100}));
+ it('covers without stretching',()=>expect(geometry(400,200,200,200,'cover')).toEqual({x:-100,y:0,width:400,height:200}));
+ it('stretches exactly when chosen',()=>expect(geometry(400,200,200,200,'stretch')).toEqual({x:0,y:0,width:200,height:200}));
+ it('enforces mode and bounds',()=>{expect(resizeDimensions(203,480,360,{...defaults,fit:'stretch'}).fit).toBe('contain');expect(resizeDimensions(204,480,360,defaults).fit).toBe('cover');expect(()=>resizeDimensions(196,480,360,{...defaults,width:20000})).toThrow();expect(()=>validDpi(0)).toThrow()});
+ it('writes PNG density without changing compressed image chunks',()=>{const original=fixture('alpha.png'),out=setDensity(original,300);expect(imageHeader(out)).toMatchObject({format:'png',width:240,height:180});expect(readDensity(out,'png')?.x).toBeCloseTo(300,1);const chunks=(b:Uint8Array)=>{const a=[];for(let i=8;i+12<=b.length;){const n=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(i);if(String.fromCharCode(...b.subarray(i+4,i+8))==='IDAT')a.push(b.slice(i,i+n+12));i+=n+12;}return a};expect(chunks(out)).toEqual(chunks(original));expect(readDensity(setDensity(out,600),'png')?.x).toBeCloseTo(600,1)});
+ it('writes JPEG density without changing entropy-coded image data',()=>{const original=fixture('photo.jpg'),out=setDensity(original,200);expect(imageHeader(out)).toMatchObject({width:480,height:360});expect(readDensity(out,'jpeg')).toEqual({x:200,y:200,source:'JPEG JFIF'});const scan=(b:Uint8Array)=>{for(let i=2;i+1<b.length;i++)if(b[i]===255&&b[i+1]===218)return b.slice(i);throw Error('No scan')};expect(scan(out)).toEqual(scan(original));expect(readDensity(setDensity(out,600),'jpeg')?.x).toBe(600)});
+ it('inserts JFIF when missing',()=>{const b=fixture('photo.jpg');expect(b[3]).toBe(224);const n=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint16(4);const no=new Uint8Array(b.length-n-2);no.set(b.slice(0,2));no.set(b.slice(4+n),2);const out=setDensity(no,350);expect(readDensity(out,'jpeg')?.x).toBe(350);expect(imageHeader(out).width).toBe(480)});
+ it('rejects unsupported DPI formats',()=>expect(()=>setDensity(fixture('photo.webp'),300)).toThrow(/JPEG and PNG/));
+});
